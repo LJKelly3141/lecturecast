@@ -26,7 +26,7 @@ lecturecast also needs these tools:
 - [Quarto](https://quarto.org), to render the decks (lecturecast never renders them itself).
 - Google Chrome, for capturing slides.
 - [FFmpeg](https://ffmpeg.org), including `ffprobe`.
-- For Kokoro or Edge voices, [uv](https://docs.astral.sh/uv/). lecturecast runs both through uv at pinned versions, so nothing else needs installing. The first Kokoro build downloads the voice model; later builds reuse it.
+- For Kokoro or Edge voices, and for `check_audio()`, [uv](https://docs.astral.sh/uv/). lecturecast runs all three through uv at pinned versions, so nothing else needs installing. The first Kokoro build downloads the voice model; later builds reuse it. `check_audio()` uses the Whisper speech recognizer, which runs only on Apple Silicon Macs; its first run downloads the recognizer and its model.
 - For ElevenLabs, an API key in the `ELEVENLABS_API_KEY` environment variable. The key is never read from a settings file.
 
 Check what is found:

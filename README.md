@@ -65,6 +65,14 @@ lint_notes("slides/week7.qmd")       # what a listener will stumble on
 
 `lint_notes()` reports symbols, abbreviations such as "e.g.", web addresses, economics and statistics acronyms such as SRAS (with the words to say instead), phrases written for a live room, and long sentences. It changes nothing. `vignette("narration", package = "lecturecast")` explains how to write notes for the ear.
 
+After building, check what the voice actually said:
+
+```r
+check_audio("build/video/week7.mp4")
+```
+
+`check_audio()` transcribes the video's audio with a speech recognizer (Whisper, run on this computer through uv; Apple Silicon Macs) and compares it word by word with the script the build wrote beside the video. It reports each word that was dropped, added or heard as something else, with its slide and time, so you know where to listen for a swallowed word, a mumbled join or a mispronunciation. Digits and words, contractions, apostrophes and punctuation are not counted as differences. The recognizer sometimes mishears names and jargon that the voice said correctly, so each row is a place to listen. `check_audio(max_gap = 2)` also reports silences of two seconds or more inside a slide. It changes nothing. The first run needs the internet to fetch the recognizer.
+
 For a podcast, write a script with `HOST_A:` and `HOST_B:` lines and `##` chapter headings, then:
 
 ```r

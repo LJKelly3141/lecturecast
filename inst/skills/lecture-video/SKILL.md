@@ -85,6 +85,16 @@ this skill is where drafting happens, and the instructor decides.
    from the cache.
 7. **Build** the full video with `build_video("<deck>.qmd")`. Report the
    output paths and length.
+8. **Listen by proxy.** `lecturecast::check_audio("<video>.mp4")`
+   transcribes the built audio and returns one row per place the recognizer
+   heard something other than the script: `slide`, `title`, `time`,
+   `issue` (`dropped`, `dropped (end of slide)`, `added`,
+   `heard differently`, and `long gap` with `max_gap =`), `script` (the
+   differing words in brackets, with context), `heard`, `advice`. Report
+   the rows to the instructor with their times so they can listen there.
+   Do not reword notes from this alone: names and jargon are often
+   misheard when the voice is fine. Proposed rewrites go through steps 3
+   to 6 like any other.
 
 ## Show, don't tell
 

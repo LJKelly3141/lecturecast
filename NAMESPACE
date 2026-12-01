@@ -2,6 +2,7 @@
 
 export(build_podcast)
 export(build_video)
+export(check_audio)
 export(lecture_script)
 export(lecturecast_check)
 export(lecturecast_config)

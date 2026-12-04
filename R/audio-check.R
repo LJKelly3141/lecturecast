@@ -177,12 +177,14 @@ lc_norm_words <- function(words) {
   }
   for (i in seq_along(words)) {
     w <- tolower(words[i])
-    w <- gsub("[‘’ʼ`´]", "'", w)
-    w <- gsub("[“”\"]", "", w)
+    w <- gsub("[\u2018\u2019\u02bc`\u00b4]", "'", w)
+    w <- gsub("[\u201c\u201d\"]", "", w)
     w <- gsub("&", " and ", w, fixed = TRUE)
-    pieces <- strsplit(w, "[-‐‑‒–—/]+|\\s+")[[1]]
+    pieces <- strsplit(w, "[-\u2010\u2011\u2012\u2013\u2014/]+|\\s+")[[1]]
     for (p in pieces) {
-      p <- sub("^[^[:alnum:]$']+", "", p)
+      # Keep the point of ".86", which is a number, not punctuation.
+      if (!grepl("^[^[:alnum:]$]*\\.[0-9]", p)) p <- sub("^[^[:alnum:]$']+", "", p)
+      p <- sub("^[^[:alnum:]$.]*(\\.[0-9])", "\\1", p)
       p <- sub("^'+", "", p)
       p <- sub("[^[:alnum:]%']+$", "", p)
       p <- sub("'+$", "", p)
@@ -214,7 +216,147 @@ lc_norm_words <- function(words) {
       }
     }
   }
-  list(tok = tok, src = src)
+  lc_canon_numbers(tok, src)
+}
+
+# ---- numbers as values -------------------------------------------------------
+
+lc_num_kind <- c(
+  stats::setNames(rep("ones", 10), lc_ones[1:10]),
+  stats::setNames(rep("teen", 10), lc_ones[11:20]),
+  stats::setNames(rep("tens", 8), lc_tens[3:10]),
+  hundred = "hundred", thousand = "scale", million = "scale", billion = "scale", trillion = "scale"
+)
+lc_num_value <- c(stats::setNames(0:19, lc_ones), stats::setNames(seq(20, 90, 10), lc_tens[3:10]),
+                  hundred = 100, thousand = 1e3, million = 1e6, billion = 1e9, trillion = 1e12)
+
+# Replace each run of spoken number words with one token holding its value,
+# so "twenty twenty one", "two thousand twenty one" and "2021" (spelled out
+# earlier) all become "2021", "zero point eight six" and ".86" become
+# "0.86", and "a hundred and forty three" becomes "143". Years are read in
+# pairs ("nineteen oh seven", "twenty twenty six"). Digits read one by one
+# ("three three") stay separate numbers.
+lc_canon_numbers <- function(tok, src) {
+  n <- length(tok)
+  kind <- function(k) if (k >= 1 && k <= n && tok[k] %in% names(lc_num_kind)) lc_num_kind[[tok[k]]] else ""
+  out_tok <- character(0)
+  out_src <- integer(0)
+  i <- 1L
+  while (i <= n) {
+    starts <- nzchar(kind(i)) ||
+      (tok[i] == "a" && kind(i + 1) %in% c("hundred", "scale")) ||
+      (tok[i] == "point" && kind(i + 1) == "ones")
+    if (!starts) {
+      out_tok <- c(out_tok, tok[i])
+      out_src <- c(out_src, src[i])
+      i <- i + 1L
+      next
+    }
+    total <- 0
+    cur <- 0
+    hi <- NA_real_
+    last <- "none"
+    have <- FALSE
+    at <- src[i]
+    flush <- function() {
+      if (have) {
+        v <- if (!is.na(hi)) hi * 100 + cur else total + cur
+        out_tok <<- c(out_tok, format(v, scientific = FALSE, trim = TRUE))
+        out_src <<- c(out_src, at)
+      }
+      total <<- 0
+      cur <<- 0
+      hi <<- NA_real_
+      last <<- "none"
+      have <<- FALSE
+    }
+    two_digit <- function() is.na(hi) && total == 0 && cur >= 10 && cur < 100
+    j <- i
+    repeat {
+      if (j > n) break
+      t <- tok[j]
+      k <- kind(j)
+      if (t == "a" && last == "none" && kind(j + 1) %in% c("hundred", "scale")) {
+        at <- src[j]
+      } else if (t == "and" && last %in% c("hundred", "scale") && kind(j + 1) %in% c("ones", "teen", "tens")) {
+        # "a hundred and forty three": the "and" is part of the number.
+      } else if (t == "point" && kind(j + 1) == "ones") {
+        int <- if (!is.na(hi)) hi * 100 + cur else total + cur
+        if (!have) at <- src[j]
+        digits <- character(0)
+        while (kind(j + 1) == "ones") {
+          j <- j + 1L
+          digits <- c(digits, as.character(lc_num_value[[tok[j]]]))
+        }
+        out_tok <- c(out_tok, paste0(format(int, scientific = FALSE, trim = TRUE), ".", paste(digits, collapse = "")))
+        out_src <- c(out_src, at)
+        have <- FALSE
+        flush()
+      } else if (t == "oh" && last %in% c("teen", "tens", "ones") && two_digit() && kind(j + 1) == "ones") {
+        hi <- cur
+        cur <- 0
+        last <- "oh"
+      } else if (k == "ones") {
+        if (last %in% c("ones", "teen")) {
+          flush()
+          at <- src[j]
+        }
+        cur <- cur + lc_num_value[[t]]
+        last <- "ones"
+        have <- TRUE
+      } else if (k %in% c("teen", "tens")) {
+        if (last %in% c("teen", "tens", "ones") && two_digit()) {
+          hi <- cur
+          cur <- lc_num_value[[t]]
+        } else if (last %in% c("teen", "tens", "ones", "oh")) {
+          flush()
+          at <- src[j]
+          cur <- lc_num_value[[t]]
+        } else {
+          cur <- cur + lc_num_value[[t]]
+        }
+        last <- k
+        have <- TRUE
+      } else if (k == "hundred") {
+        cur <- max(cur, 1) * 100
+        last <- "hundred"
+        have <- TRUE
+      } else if (k == "scale") {
+        base <- if (!is.na(hi)) hi * 100 + cur else cur
+        total <- total + max(base, 1) * lc_num_value[[t]]
+        hi <- NA_real_
+        cur <- 0
+        last <- "scale"
+        have <- TRUE
+      } else {
+        break
+      }
+      j <- j + 1L
+    }
+    flush()
+    i <- j
+  }
+  list(tok = out_tok, src = out_src)
+}
+
+# Whisper sometimes writes one number as several words: "0" ".86", "3" ",000", "19" ".8" "%".
+# Join such pieces back into one word.
+lc_join_number_pieces <- function(heard) {
+  if (nrow(heard) < 2) return(heard)
+  keep <- rep(TRUE, nrow(heard))
+  prev <- 1L
+  for (k in 2:nrow(heard)) {
+    if (grepl("^([.,][0-9]|%)", heard$text[k]) && grepl("[0-9]$", heard$text[prev])) {
+      heard$text[prev] <- paste0(heard$text[prev], heard$text[k])
+      heard$end[prev] <- heard$end[k]
+      keep[k] <- FALSE
+    } else {
+      prev <- k
+    }
+  }
+  heard <- heard[keep, , drop = FALSE]
+  rownames(heard) <- NULL
+  heard
 }
 
 # ---- aligning the script with what was heard --------------------------------
@@ -305,6 +447,7 @@ lc_in_context <- function(sw, lo, hi, n = 2) {
 
 # Rows for each place the heard words differ from the script.
 lc_audio_rows <- function(sw, heard) {
+  heard <- lc_join_number_pieces(heard)
   a <- lc_norm_words(sw$word)
   b <- lc_norm_words(heard$text)
   spans <- lc_align_words(a$tok, b$tok)

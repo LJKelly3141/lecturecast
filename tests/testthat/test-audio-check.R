@@ -1,10 +1,10 @@
 # A transcript and captions pair like the ones build_video() writes.
 audio_fixture <- function(dir = withr::local_tempdir(.local_envir = parent.frame())) {
-  writeLines(c("# Test deck", "", "## Slide 1: Opening", "", "This is Module 6. It’s about charts.", "",
+  writeLines(c("# Test deck", "", "## Slide 1: Opening", "", "This is Module 6. It\u2019s about charts.", "",
                "## Slide 2: Money", "", "Prices rose to $25 and then 30%.", ""),
              file.path(dir, "deck-transcript.md"))
   writeLines(c("WEBVTT", "", "1", "00:00:00.000 --> 00:00:02.000", "This is Module 6.", "",
-               "2", "00:00:02.000 --> 00:00:04.000", "It’s about charts.", "",
+               "2", "00:00:02.000 --> 00:00:04.000", "It\u2019s about charts.", "",
                "3", "00:00:05.000 --> 00:00:09.000", "Prices rose to $25", "and then 30%.", ""),
              file.path(dir, "deck.vtt"))
   list(dir = dir, transcript = file.path(dir, "deck-transcript.md"), vtt = file.path(dir, "deck.vtt"),
@@ -40,9 +40,9 @@ test_that("writing differences are normalized away", {
   same(c("$25"), c("twenty-five", "dollars"))
   same(c("$1.5", "million"), c("one", "point", "five", "million", "dollars"))
   same(c("30%"), c("thirty", "percent"))
-  same(c("It’s"), c("it", "is"))
+  same(c("It\u2019s"), c("it", "is"))
   same(c("it's"), c("It", "is"))
-  same(c("don’t", "can't"), c("do", "not", "can", "not"))
+  same(c("don\u2019t", "can't"), c("do", "not", "can", "not"))
   same(c("Module", "6."), c("module", "six"))
   same(c("1,500"), c("one", "thousand", "five", "hundred"))
   same(c("2025"), c("twenty", "twenty-five"))
@@ -50,16 +50,16 @@ test_that("writing differences are normalized away", {
   same(c("21st"), c("twenty-first"))
   same(c("1990s"), c("nineteen", "nineties"))
   same(c("3.5"), c("three", "point", "five"))
-  same(c("“Demand", "falls”:"), c("demand", "falls"))
+  same(c("\u201cDemand", "falls\u201d:"), c("demand", "falls"))
   same(c("U.S."), c("US"))
   same(c("OK,"), c("okay"))
-  same(c("panel’s"), c("panels"))
+  same(c("panel\u2019s"), c("panels"))
 })
 
 test_that("each token knows which word it came from", {
   n <- lc_norm_words(c("Rose", "$25", "today"))
-  expect_equal(n$tok, c("rose", "twenty", "five", "dollars", "today"))
-  expect_equal(n$src, c(1L, 2L, 2L, 2L, 3L))
+  expect_equal(n$tok, c("rose", "25", "dollars", "today"))
+  expect_equal(n$src, c(1L, 2L, 2L, 3L))
 })
 
 test_that("an exact match gives no rows", {
@@ -75,7 +75,7 @@ test_that("a dropped, an added and a misheard word are each one row", {
   heard <- heard_words("This is module six. It's charts. Prices rose um to $25 and then 30 percent.")
   out <- lc_audio_rows(sw, heard)
   expect_equal(out$issue, c("dropped", "added"))
-  expect_equal(out$script[1], "6. It’s [about] charts.")
+  expect_equal(out$script[1], "6. It\u2019s [about] charts.")
   expect_equal(out$heard[1], "(nothing)")
   expect_equal(out$slide, c(1L, 2L))
   expect_equal(out$heard[2], "um")
@@ -173,4 +173,33 @@ test_that("the recognizer runs on real speech", {
   expect_gt(nrow(w), 5)
   expect_true(all(diff(w$start) >= 0))
   expect_true(any(grepl("unemployment", w$text, ignore.case = TRUE)))
+})
+
+test_that("spoken numbers and digits come out as the same value", {
+  same <- function(x, y) expect_equal(lc_norm_words(x)$tok, lc_norm_words(y)$tok)
+  same(c("zero", "point", "eight", "six."), c(".86."))
+  same(c("point", "six", "eight"), c("0.68"))
+  same(c("a", "hundred", "and", "forty-three", "tries."), c("143", "tries."))
+  same(c("the", "hundred", "and", "seventeen"), c("the", "117"))
+  same(c("per", "hundred", "visits"), c("per", "100", "visits"))
+  same(c("two", "thousand", "twenty-one,"), c("2021,"))
+  same(c("twenty", "twenty-one"), c("2021"))
+  same(c("nineteen", "oh", "seven"), c("1907"))
+  same(c("nineteen", "eighty-seven"), c("1987"))
+  same(c("eighteen", "sixty-five"), c("1865"))
+  same(c("two", "thousand", "seven"), c("2007"))
+  same(c("nineteen", "hundred"), c("1900"))
+  same(c("fifty-three", "point", "two", "percent."), c("53.2%."))
+  same(c("three", "thousand", "counties"), c("3,000", "counties"))
+  expect_equal(lc_norm_words(c("about", "three", "point", "three."))$tok, c("about", "3.3"))
+  expect_equal(lc_norm_words(c("three", "three"))$tok, c("3", "3"))
+  expect_equal(lc_norm_words(c("a", "chart"))$tok, c("a", "chart"))
+})
+
+test_that("number pieces Whisper splits apart are joined", {
+  heard <- data.frame(text = c("is", "0", ".86.", "about", "3", ",000", "19", ".8", "%"), start = 0:8,
+                      end = 1:9, stringsAsFactors = FALSE)
+  out <- lc_join_number_pieces(heard)
+  expect_equal(out$text, c("is", "0.86.", "about", "3,000", "19.8%"))
+  expect_equal(out$end, c(1, 3, 4, 6, 9))
 })

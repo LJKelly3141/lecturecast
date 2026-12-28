@@ -322,6 +322,7 @@ lc_sb_spoken <- function(say) {
   x <- gsub("<!--.*?-->", " ", x, perl = TRUE)
   x <- gsub("\\[(VERIFY|ASK)[^]]*\\]", " ", x, perl = TRUE)
   x <- gsub("\\[play:[^]]*\\]", " ", x, perl = TRUE)
+  x <- gsub(lc_pause_regex, " ", x, perl = TRUE)
   x <- gsub("(?m)^\\s*---\\s*$", "", x, perl = TRUE)
   x <- gsub("\\[([^]]*)\\]\\([^)]*\\)", "\\1", x, perl = TRUE)
   x <- gsub("\\[([^]]*)\\]\\{[^}]*\\}", "\\1", x, perl = TRUE)
@@ -350,6 +351,7 @@ lc_sb_analyze <- function(sb, minutes, wps, max_words, max_sections) {
                                               stringsAsFactors = FALSE)
   }
   words <- integer(n)
+  pauses <- numeric(n)
   slides <- integer(n)
   hook <- logical(n)
   for (k in seq_len(n)) {
@@ -364,6 +366,12 @@ lc_sb_analyze <- function(sb, minutes, wps, max_words, max_sections) {
     if (nzchar(spoken)) {
       hits <- lc_lint_sentences(spoken, max_words)
       for (i in seq_len(nrow(hits))) mark(k, hits$issue[i], hits$found[i], hits$advice[i], hits$sentence[i])
+      say <- paste(p$say, collapse = "\n")
+      pauses[k] <- sum(lc_pause_seconds(lc_pause_tags(say)), na.rm = TRUE)
+      for (step_text in strsplit(say, "(?m)^\\s*---\\s*$", perl = TRUE)[[1]]) {
+        hits <- lc_pause_issues(step_text)
+        for (i in seq_len(nrow(hits))) mark(k, hits$issue[i], hits$found[i], hits$advice[i], hits$sentence[i])
+      }
     }
   }
   # Terms said before the panel that defines them.
@@ -386,7 +394,7 @@ lc_sb_analyze <- function(sb, minutes, wps, max_words, max_sections) {
       }
     }
   }
-  seconds <- words / wps
+  seconds <- words / wps + pauses
   # Hook options are alternatives: only the longest of a run counts.
   counted <- rep(TRUE, n)
   group <- integer(n)
@@ -531,6 +539,7 @@ lc_sb_mark_say <- function(say, marks) {
   # Markers stand out on the board.
   x <- gsub("\\[((VERIFY|ASK)[^]]*)\\]", "[\\1]{.sb-marker}", x, perl = TRUE)
   x <- gsub("\\[play:\\s*([^]]*)\\]", "[\u25b6 \\1]{.sb-play}", x, perl = TRUE)
+  x <- gsub("(?i)\\[pause(?::\\s*([^]]*))?\\]", "[pause \\1]{.sb-play}", x, perl = TRUE)
   x <- gsub("(?m)^\\s*---\\s*$", "[next step]{.sb-break}", x, perl = TRUE)
   strsplit(x, "\n", fixed = TRUE)[[1]]
 }

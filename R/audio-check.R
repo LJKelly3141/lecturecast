@@ -420,7 +420,9 @@ lc_audio_advice <- c(
                               "as it sounds. Names and jargon are often misheard by the recognizer when",
                               "the voice is fine; then ignore this row."),
   "long gap" = paste("A silence inside the slide. Listen at this time. If it is not a planned pause,",
-                     "check the slide's fragments and animations against its notes.")
+                     "check the slide's fragments and animations against its notes."),
+  "short gap" = paste("The next sentence starts almost at once. If it sounds rushed, put [pause: 0.5]",
+                      "between them in the notes. Leave quick step-by-step passages tight.")
 )
 
 lc_audio_empty <- function() {
@@ -518,6 +520,48 @@ lc_gap_rows <- function(sw, sil) {
   do.call(rbind, rows)
 }
 
+# Sentence ends inside a slide followed by less than `min_gap` seconds of
+# silence. The place comes from the recognizer's word times, matched to the
+# script; the length comes from the measured silences.
+lc_short_gap_rows <- function(sw, heard, sil, min_gap) {
+  heard <- lc_join_number_pieces(heard)
+  a <- lc_norm_words(sw$word)
+  b <- lc_norm_words(heard$text)
+  spans <- lc_align_words(a$tok, b$tok)
+  # Which heard token each script token matched, NA inside a difference.
+  to <- rep(NA_integer_, length(a$tok))
+  i <- 1L
+  j <- 1L
+  for (k in seq_len(nrow(spans) + 1)) {
+    end <- if (k <= nrow(spans)) spans$i1[k] - 1L else length(a$tok)
+    if (end >= i) to[i:end] <- j + seq_len(end - i + 1L) - 1L
+    if (k <= nrow(spans)) {
+      i <- spans$i2[k] + 1L
+      j <- spans$j2[k] + 1L
+    }
+  }
+  ends <- which(grepl("[.?!][\"'\u201d\u2019)]*$", sw$word) & !sw$last)
+  rows <- list()
+  for (w in ends) {
+    x <- to[which(a$src == w)]
+    y <- to[which(a$src == w + 1L)]
+    if (!length(x) || !length(y) || anyNA(c(x[length(x)], y[1]))) next
+    t1 <- heard$end[b$src[x[length(x)]]]
+    t2 <- heard$start[b$src[y[1]]]
+    if (is.na(t1) || is.na(t2)) next
+    near <- sil$end > t1 - 0.25 & sil$start < t2 + 0.25
+    gap <- if (any(near)) max((sil$end - sil$start)[near]) else 0
+    if (gap >= min_gap) next
+    rows[[length(rows) + 1]] <- data.frame(
+      slide = sw$slide[w], title = sw$title[w], time = lc_hms(t1), seconds = t1,
+      issue = "short gap", script = lc_in_context(sw, w + 1L, w),
+      heard = sprintf("%.2f s of silence", gap), advice = lc_audio_advice[["short gap"]],
+      stringsAsFactors = FALSE)
+  }
+  if (!length(rows)) return(lc_audio_empty())
+  do.call(rbind, rows)
+}
+
 # ---- the exported check ----------------------------------------------------
 
 #' Listen to a built video for places where the voice goes wrong
@@ -549,20 +593,27 @@ lc_gap_rows <- function(sw, sil) {
 #' @param max_gap `NULL` (the default) to skip the silence check, or a number
 #'   of seconds: silences at least this long inside a slide's narration are
 #'   reported too. Pauses at slide changes are left out.
+#' @param min_gap `NULL` (the default) to skip it, or a number of seconds:
+#'   sentence ends inside a slide followed by less silence than this are
+#'   reported. `0.3` finds the ones that usually sound rushed.
 #' @param quiet If `TRUE`, print nothing.
 #' @return Invisibly, a data frame with one row per place and columns
 #'   `slide`, `title`, `time` (`m:ss`), `seconds`, `issue` (`dropped`,
-#'   `dropped (end of slide)`, `added`, `heard differently` or `long gap`),
+#'   `dropped (end of slide)`, `added`, `heard differently`, `long gap` or
+#'   `short gap`),
 #'   `script` (the script words, the differing ones in brackets, with two
 #'   words on each side), `heard` and `advice`.
 #' @export
-check_audio <- function(video, model = lc_whisper_model, max_gap = NULL, quiet = FALSE) {
+check_audio <- function(video, model = lc_whisper_model, max_gap = NULL, min_gap = NULL, quiet = FALSE) {
   step <- "audio check"
   if (!is.character(video) || length(video) != 1 || !file.exists(video)) {
     lc_abort(step, "The video was not found.", file = if (is.character(video)) video[1])
   }
   if (!is.null(max_gap) && (!is.numeric(max_gap) || length(max_gap) != 1 || is.na(max_gap) || max_gap <= 0)) {
     lc_abort(step, "max_gap must be NULL or a positive number of seconds.")
+  }
+  if (!is.null(min_gap) && (!is.numeric(min_gap) || length(min_gap) != 1 || is.na(min_gap) || min_gap <= 0)) {
+    lc_abort(step, "min_gap must be NULL or a positive number of seconds.")
   }
   base <- tools::file_path_sans_ext(video)
   vtt <- paste0(base, ".vtt")
@@ -581,6 +632,7 @@ check_audio <- function(video, model = lc_whisper_model, max_gap = NULL, quiet =
   heard <- lc_transcribe(wav, model, seconds)
   out <- lc_audio_rows(sw, heard)
   if (!is.null(max_gap)) out <- rbind(out, lc_gap_rows(sw, lc_silences(wav, max_gap, step)))
+  if (!is.null(min_gap)) out <- rbind(out, lc_short_gap_rows(sw, heard, lc_silences(wav, 0.05, step), min_gap))
   out <- out[order(out$seconds), , drop = FALSE]
   rownames(out) <- NULL
   if (!quiet) lc_print_audio(out, nrow(sw))

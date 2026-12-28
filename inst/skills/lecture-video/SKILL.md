@@ -43,6 +43,9 @@ this skill is where drafting happens, and the instructor decides.
      reading metadata").
    - A button label may hold commas and apostrophes; tags match
      `[play: Cook's distance]` and `[play: Extend to 7,000 pounds]`.
+   - A pause tag (`[pause: 0.7]`) sets the silence, in seconds, between the
+     words on each side. The voice never reads it. Where they go is in the
+     `narration-pauses` skill.
    - A slide with no notes must stay silent (`data-silent` or
      `video: silent:` in `lecturecast.yml`).
 5. **Do not shorten the teaching.** Split long sentences; keep every idea.
@@ -61,7 +64,8 @@ this skill is where drafting happens, and the instructor decides.
 
 0. **Settings.** If the project has no `lecturecast.yml`, offer
    `lecturecast::use_lecturecast()`: Kokoro voice am_michael, videos
-   to `build/video/`. It never overwrites an existing file.
+   to `build/video/`. It never overwrites an existing file. For the
+   instructor's own cloned voice, see "The instructor's cloned voice" below.
 1. **Read the script.** `lecturecast::lecture_script("<deck>.qmd")` shows
    every word as it will be voiced.
 2. **Lint.** `lecturecast::lint_notes("<deck>.qmd")` returns one row per
@@ -69,7 +73,8 @@ this skill is where drafting happens, and the instructor decides.
    Issues: `symbol`, `abbreviation`, `link`, `acronym`, `room`,
    `long sentence`, `repetition`, and the pacing checks `dead air`, `animation not cued`,
    `static slide` and `static after animation` (see "Show, don't tell"
-   below).
+   below). Pauses: `question without a pause`, `pause in a phrase` and
+   `bad pause` (see the `narration-pauses` skill).
 3. **Draft the review file** (`<deck>-narration-review.md`): for each
    flagged sentence, a numbered item with Before, Proposed and a one-line
    reason. Group into "Proposed changes" and "Recommend no change" (with
@@ -89,12 +94,42 @@ this skill is where drafting happens, and the instructor decides.
    transcribes the built audio and returns one row per place the recognizer
    heard something other than the script: `slide`, `title`, `time`,
    `issue` (`dropped`, `dropped (end of slide)`, `added`,
-   `heard differently`, and `long gap` with `max_gap =`), `script` (the
+   `heard differently`, `long gap` with `max_gap =` and `short gap` with
+   `min_gap =`), `script` (the
    differing words in brackets, with context), `heard`, `advice`. Report
    the rows to the instructor with their times so they can listen there.
    Do not reword notes from this alone: names and jargon are often
    misheard when the voice is fine. Proposed rewrites go through steps 3
    to 6 like any other.
+
+## The instructor's cloned voice
+
+When the instructor says "my clone voice", "my cloned voice" or "my
+ElevenLabs voice", look it up; never ask them for the id, and never say it
+cannot be found before running this:
+
+```r
+lecturecast::saved_voice("my clone voice")
+```
+
+It works from any folder and gives the provider, id and model. To use it in
+a project, name it in `lecturecast.yml`; the provider and model come with it:
+
+```yaml
+voice:
+  narrator: my clone voice
+```
+
+- **A new clone.** When the instructor gives a new id ("my new clone voice is
+  ..."), save it: `lecturecast::save_voice("<id>")`. Every project that uses
+  the name follows; the old id is kept in the file. A project whose
+  `lecturecast.yml` holds the old id itself does not follow, so offer to
+  change that line to the name.
+- **Drafts stay on Kokoro.** The clone uses paid credits. Build with it only
+  for a final the instructor has approved, and only when they say so. Keep
+  the two apart with a second settings file, for example
+  `build_video("<deck>.qmd", config = "lecturecast-draft.yml")`.
+- **Never write an API key** in any file. `save_voice()` refuses one.
 
 ## Show, don't tell
 

@@ -70,7 +70,8 @@ Order of work in lecturecast: (`lecture-script`: design brief and numbers) →
    - `::: move`: what animates, and on which words. One cue per narrated
      move;
    - `::: say`: the full narration. A `---` line marks where the next step
-     starts; `[play: label]` marks a chart button.
+     starts; `[play: label]` marks a chart button; `[pause: 0.7]` sets a
+     silence (see the `narration-pauses` skill).
 6. **Terms.** List each technical term in the front matter's `terms:` with
    the title of the panel that defines it; the board marks any panel that
    says it earlier. Every formula step gets a one-line "why" in the
@@ -103,6 +104,8 @@ Order of work in lecturecast: (`lecture-script`: design brief and numbers) →
 - Say something concrete: no vague verdicts, the right quantifier, metaphors
   that are literally true. Analogy art must stay true to the subject.
 - End each passage on its takeaway, as a full sentence.
+- Put `[pause: 0.7]` after every spoken question that is answered in the same
+  step, and after a number or term that has to land.
 - None of the phrases `lint_notes()` marks: "hold on to that, it matters
   later", "it's important to note", "not only ... but", "serves as",
   "delve", "pivotal", "in conclusion", "experts say".

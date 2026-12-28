@@ -3,7 +3,8 @@
 #' Looks for `lecturecast.yml` next to the deck, then in each parent folder up
 #' to the course root (the first folder holding `_quarto.yml` or `.git`).
 #' The ElevenLabs key is never read from this file; it comes only from the
-#' `ELEVENLABS_API_KEY` environment variable.
+#' `ELEVENLABS_API_KEY` environment variable. A voice saved with
+#' [save_voice()] can be named in place of its id.
 #'
 #' @param deck Path to the deck. Used to find the settings file.
 #' @param config Path to a settings file. Overrides the search.
@@ -19,7 +20,9 @@ lecturecast_config <- function(deck = NULL, config = NULL) {
   if (!file.exists(path)) lc_abort(step, "Settings file does not exist.", file = path)
   raw <- tryCatch(yaml::read_yaml(path),
                   error = function(e) lc_abort(step, paste0("Settings file is not valid YAML: ", conditionMessage(e)), file = path))
-  cfg <- lc_config_defaults(raw %||% list())
+  raw <- raw %||% list()
+  if (is.list(raw)) raw$voice <- lc_fill_saved(raw$voice, path)
+  cfg <- lc_config_defaults(raw)
   cfg$path <- normalizePath(path)
   lc_config_validate(cfg, path)
   cfg

@@ -4,7 +4,13 @@
 \alias{check_audio}
 \title{Listen to a built video for places where the voice goes wrong}
 \usage{
-check_audio(video, model = lc_whisper_model, max_gap = NULL, quiet = FALSE)
+check_audio(
+  video,
+  model = lc_whisper_model,
+  max_gap = NULL,
+  min_gap = NULL,
+  quiet = FALSE
+)
 }
 \arguments{
 \item{video}{Path to a video made by \code{\link[=build_video]{build_video()}}, with its \code{.vtt} and
@@ -17,12 +23,17 @@ form, or a local folder holding one.}
 of seconds: silences at least this long inside a slide's narration are
 reported too. Pauses at slide changes are left out.}
 
+\item{min_gap}{\code{NULL} (the default) to skip it, or a number of seconds:
+sentence ends inside a slide followed by less silence than this are
+reported. \code{0.3} finds the ones that usually sound rushed.}
+
 \item{quiet}{If \code{TRUE}, print nothing.}
 }
 \value{
 Invisibly, a data frame with one row per place and columns
 \code{slide}, \code{title}, \code{time} (\code{m:ss}), \code{seconds}, \code{issue} (\code{dropped},
-\verb{dropped (end of slide)}, \code{added}, \verb{heard differently} or \verb{long gap}),
+\verb{dropped (end of slide)}, \code{added}, \verb{heard differently}, \verb{long gap} or
+\verb{short gap}),
 \code{script} (the script words, the differing ones in brackets, with two
 words on each side), \code{heard} and \code{advice}.
 }

@@ -304,7 +304,7 @@ lc_lint_video <- function(slides, goal = NA_character_, max_minutes = 10, max_se
     add("no goal", "no goal: line",
         "Name the one thing the viewer should leave with: add goal: \"...\" to the deck's front matter. The review prints it first, so every pass starts from it.")
   }
-  notes <- gsub(lc_tag_regex, " ", paste(slides$notes, collapse = " "), perl = TRUE)
+  notes <- lc_strip_pauses(gsub(lc_tag_regex, " ", paste(slides$notes, collapse = " "), perl = TRUE))
   words <- length(lc_words(notes)$word)
   mins <- words / words_per_second / 60
   if (mins > max_minutes) {
@@ -379,7 +379,11 @@ lc_lint_slides <- function(slides, max_words = 30, max_still = 30, words_per_sec
           paste("Nothing is said while this slide shows.", where))
       next
     }
-    raw <- paste0("\n", s$notes, "\n")
+    for (step_text in strsplit(paste0("\n", s$notes, "\n"), "\n\\s*(---|\\|)\\s*\n")[[1]]) {
+      pz <- lc_pause_issues(step_text)
+      for (k in seq_len(nrow(pz))) add(s, pz$issue[k], pz$found[k], pz$sentence[k], pz$advice[k])
+    }
+    raw <- paste0("\n", lc_strip_pauses(s$notes), "\n")
     ch <- lc_visual_changes(raw, buttons, s$n_fragments)
     # Scene slides: tags name sections lint cannot see, and the motion is
     # inside the scene. The build reports their timing instead.
@@ -468,7 +472,9 @@ lc_lint_slides <- function(slides, max_words = 30, max_still = 30, words_per_sec
 #' that walks through an animation's steps after it has finished playing.
 #' It also checks that words and picture arrive together: narration that
 #' names what a fragment shows before the fragment appears, and slide text
-#' of eight words or more that the voice reads word for word. Nothing is changed; edit the notes in the
+#' of eight words or more that the voice reads word for word. Pauses are
+#' checked too: a question answered with no pause after it, a `[pause]` tag
+#' that splits a phrase, and one with no usable length. Nothing is changed; edit the notes in the
 #' deck's source and render it again. See
 #' `vignette("narration", package = "lecturecast")` for the reasoning.
 #'

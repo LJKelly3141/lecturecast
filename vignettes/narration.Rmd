@@ -41,6 +41,25 @@ voice-over and broadcast writing agree on a few rules:
 - **Read it aloud.** Rewrite any sentence that makes you stumble or run out of
   breath.
 
+## Leave room to think
+
+A voice reads straight through unless it is told to stop. Put a pause where a
+listener needs a moment, with a tag in the notes:
+
+`Which one should you use? [pause: 0.7] The median.`
+
+The number is the silence between the two words, in seconds. It is the same
+length in every voice, because the voice's own gap is counted in it.
+
+- **After a spoken question**, 0.7 seconds before the answer.
+- **After a key number, a new term or a punchline**, and before a turn
+  ("But", "So") or a new topic, about 0.7 seconds.
+- **Between sentences that run together**, about half a second.
+- **Never inside a phrase**: not between a number and its unit, or a
+  preposition and its noun.
+- **Not everywhere.** Too many pauses drag, and the important ones stop
+  standing out. Shorter sentences do most of this work.
+
 ## Leave the live room behind
 
 Notes written for class assume a room: "so the room can see", "click the
@@ -78,6 +97,10 @@ explain the step, so the viewer sees the whole and then each part.
   the build. Notes without tags can instead quote a button label in the
   narration ("AD falls"); its place is then estimated from the voice timing,
   which can be off by a second or two.
+- **Pauses.** `[pause: 0.7]` sets the silence between the words on each side,
+  from 0.1 to 5 seconds; `[pause]` alone is 0.7. It is never read aloud and
+  never captioned. A tag with no usable number stops the build. Recorded
+  narration ignores pause tags.
 - **Silent slides.** A slide with no notes stops the build, unless it is marked
   silent with a length in seconds, either with `data-silent` on the slide or
   under `video: silent:` in `lecturecast.yml`.
@@ -109,6 +132,9 @@ It reports:
 | dead air | a slide with nothing said, including the title slide |
 | animation not cued | a chart button the notes never play, so it never moves |
 | unknown tag | a `[play: ...]` tag naming no button on the slide |
+| question without a pause | "Which one? The median." with no `[pause]` between |
+| pause in a phrase | `5 [pause: 0.5] percent` |
+| bad pause | a `[pause]` tag with no usable number of seconds |
 | static slide | narration running longer than `max_still` seconds (30 by default) with nothing changing on screen |
 | static after animation | narration walking through an animation's steps after it has finished, while the chart sits at its end |
 
@@ -121,6 +147,10 @@ subset(issues, issue == "room")
 
 Not every flag needs a change. Some voices read a symbol well, and some long
 sentences flow well aloud. Each flag marks a place worth listening to again.
+
+After a build, `check_audio("video.mp4", min_gap = 0.3)` listens to the video
+and lists the sentence ends that are followed by less than 0.3 seconds of
+silence.
 
 ## With an AI assistant
 

@@ -18,5 +18,6 @@ A list of settings with defaults filled in.
 Looks for \code{lecturecast.yml} next to the deck, then in each parent folder up
 to the course root (the first folder holding \verb{_quarto.yml} or \code{.git}).
 The ElevenLabs key is never read from this file; it comes only from the
-\code{ELEVENLABS_API_KEY} environment variable.
+\code{ELEVENLABS_API_KEY} environment variable. A voice saved with
+\code{\link[=save_voice]{save_voice()}} can be named in place of its id.
 }

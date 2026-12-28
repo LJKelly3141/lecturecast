@@ -11,12 +11,15 @@ lc_tag_regex <- "(?i)\\[\\s*play\\s*:\\s*([^\\]\\n]+?)\\s*(,\\s*over\\s*)?\\]"
 # Split a segment's text at its tags. Returns the spoken text (tags
 # removed), the pieces between tags (one more than the tags, possibly
 # empty), and a data frame of tags: label, over, and pos (non-space
-# characters of spoken text before the tag).
+# characters of spoken text before the tag). [pause] tags stay in the pieces,
+# and in `paced`, the spoken text with its pauses; lc_voice_paused() takes
+# them out as it voices.
 lc_parse_tags <- function(text) {
   text <- enc2utf8(text)
+  lc_check_pauses(text)
   m <- gregexpr(lc_tag_regex, text, perl = TRUE)[[1]]
   none <- data.frame(label = character(0), over = logical(0), pos = numeric(0), stringsAsFactors = FALSE)
-  if (m[1] == -1) return(list(text = text, pieces = text, tags = none))
+  if (m[1] == -1) return(list(text = lc_strip_pauses(text), paced = text, pieces = text, tags = none))
   raw <- regmatches(text, list(m))[[1]]
   label <- trimws(sub(lc_tag_regex, "\\1", raw, perl = TRUE))
   over <- grepl(",\\s*over\\s*\\]$", raw, ignore.case = TRUE, perl = TRUE)
@@ -25,9 +28,9 @@ lc_parse_tags <- function(text) {
   pieces <- strsplit(marked, "\001", fixed = TRUE)[[1]]
   if (length(pieces) < length(m) + 1) pieces <- c(pieces, rep("", length(m) + 1 - length(pieces)))
   pieces <- lc_tidy_spaces(pieces)
-  spoken <- lc_tidy_spaces(gsub("\001", " ", marked, fixed = TRUE))
-  pos <- cumsum(lc_nows(pieces))[seq_along(m)]
-  list(text = spoken, pieces = pieces,
+  paced <- lc_tidy_spaces(gsub("\001", " ", marked, fixed = TRUE))
+  pos <- cumsum(lc_nows(lc_strip_pauses(pieces)))[seq_along(m)]
+  list(text = lc_strip_pauses(paced), paced = paced, pieces = pieces,
        tags = data.frame(label = label, over = over, pos = pos, stringsAsFactors = FALSE))
 }
 
@@ -124,7 +127,7 @@ lc_voice_tagged <- function(pieces, events, captured, voice_piece, cfg, work_bas
   if (abs(got - want) > 0.1) {
     lc_abort(step, sprintf("The joined narration is %.2f s long, expected %.2f s.", got, want), file = out)
   }
-  list(file = out, timing = lc_join_timing(pieces, timings, piece_start, durs), at = at, cached = cached)
+  list(file = out, timing = lc_join_timing(lc_strip_pauses(pieces), timings, piece_start, durs), at = at, cached = cached)
 }
 
 # One timing table for the joined narration: each piece's timing moved to

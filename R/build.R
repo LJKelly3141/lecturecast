@@ -64,7 +64,9 @@ build_video <- function(deck, config = NULL, out_dir = NULL, work_dir = NULL,
   # [play: label] tags come out of the spoken text; the pieces between them
   # are voiced separately so each animation starts exactly at its tag.
   parsed <- lapply(segs$text, lc_parse_tags)
+  # [pause: s] tags come out too, and are kept in `paced` for the voice.
   segs$text <- vapply(parsed, function(p) p$text, "")
+  segs$paced <- vapply(parsed, function(p) p$paced, "")
   segs$pieces <- lapply(parsed, function(p) p$pieces)
   segs$tags <- lapply(parsed, function(p) p$tags)
   n_voiced <- sum(is.na(segs$silent))
@@ -212,7 +214,9 @@ build_video <- function(deck, config = NULL, out_dir = NULL, work_dir = NULL,
     mtagged <- !is.null(mev) && any(mev$tag) && cfg$voice$provider != "recorded"
     tagged <- !mtagged && !is.null(events[[i]]) && "over" %in% names(events[[i]]) && cfg$voice$provider != "recorded"
     seg_id <- segs$id[i]
-    voice_piece <- function(txt, out) voice(list(text = txt, id = seg_id), out)
+    voice_piece <- function(txt, out) {
+      lc_voice_paused(txt, function(t, o) voice(list(text = t, id = seg_id), o), out)
+    }
     v <- if (mtagged) {
       # In a tagged scene segment, only the opening run (first segment,
       # sections before the first tag) is untagged, and it comes first.
@@ -229,8 +233,11 @@ build_video <- function(deck, config = NULL, out_dir = NULL, work_dir = NULL,
                             cfg, file.path(work, "audio", seg_id))
       at[i] <- list(tv$at)
       tv
-    } else {
+    } else if (cfg$voice$provider == "recorded") {
+      # A recording keeps the pauses its narrator made.
       voice(segs[i, ], file.path(work, "audio", paste0(segs$id[i], ".mp3")))
+    } else {
+      voice_piece(segs$paced[i], file.path(work, "audio", paste0(segs$id[i], ".mp3")))
     }
     segs$audio[i] <- v$file
     timings[i] <- list(v$timing)

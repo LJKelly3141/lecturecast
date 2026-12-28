@@ -62,7 +62,9 @@ stretches of narration over a slide that does not change, and narration
 that walks through an animation's steps after it has finished playing.
 It also checks that words and picture arrive together: narration that
 names what a fragment shows before the fragment appears, and slide text
-of eight words or more that the voice reads word for word. Nothing is changed; edit the notes in the
+of eight words or more that the voice reads word for word. Pauses are
+checked too: a question answered with no pause after it, a \verb{[pause]} tag
+that splits a phrase, and one with no usable length. Nothing is changed; edit the notes in the
 deck's source and render it again. See
 \code{vignette("narration", package = "lecturecast")} for the reasoning.
 }

@@ -131,3 +131,20 @@ test_that("storyboard() renders a board and keeps the previous one", {
   storyboard(f, open = FALSE, quiet = TRUE)
   expect_true(file.exists(file.path(dir, "storyboard-rev1.html")))
 })
+
+test_that("pauses count toward a panel's time, not its words, and are shown and checked", {
+  board <- function(say) {
+    sb <- lc_sb_parse(c("---", "title: \"T\"", "goal: \"G\"", "---", "", "# S", "", "## One", "", "::: sketch", "A.", ":::", "",
+                        "::: say", say, ":::"), "x.qmd")
+    lc_sb_analyze(sb, c(NA, NA), 2.6, 30, 4)
+  }
+  without <- board("Which one is typical? The median is.")
+  with <- board("Which one is typical? [pause: 0.7] The median is.")
+  expect_equal(with$panels$words, without$panels$words)
+  expect_equal(with$panels$seconds - without$panels$seconds, 0.7, tolerance = 0.11)
+  expect_true("question without a pause" %in% without$marks$issue)
+  expect_false("question without a pause" %in% with$marks$issue)
+  shown <- lc_sb_mark_say("Which? [pause: 0.7] That. [pause] Yes.", without$marks[0, ])
+  expect_match(shown, "[pause 0.7]{.sb-play}", fixed = TRUE)
+  expect_false(grepl("[pause:", shown, fixed = TRUE))
+})

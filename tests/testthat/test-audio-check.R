@@ -1,22 +1,3 @@
-# A transcript and captions pair like the ones build_video() writes.
-audio_fixture <- function(dir = withr::local_tempdir(.local_envir = parent.frame())) {
-  writeLines(c("# Test deck", "", "## Slide 1: Opening", "", "This is Module 6. It\u2019s about charts.", "",
-               "## Slide 2: Money", "", "Prices rose to $25 and then 30%.", ""),
-             file.path(dir, "deck-transcript.md"))
-  writeLines(c("WEBVTT", "", "1", "00:00:00.000 --> 00:00:02.000", "This is Module 6.", "",
-               "2", "00:00:02.000 --> 00:00:04.000", "It\u2019s about charts.", "",
-               "3", "00:00:05.000 --> 00:00:09.000", "Prices rose to $25", "and then 30%.", ""),
-             file.path(dir, "deck.vtt"))
-  list(dir = dir, transcript = file.path(dir, "deck-transcript.md"), vtt = file.path(dir, "deck.vtt"),
-       video = file.path(dir, "deck.mp4"))
-}
-
-heard_words <- function(text, start = 0, step = 0.3) {
-  w <- strsplit(text, " ")[[1]]
-  data.frame(text = w, start = start + (seq_along(w) - 1) * step, end = start + seq_along(w) * step,
-             stringsAsFactors = FALSE)
-}
-
 test_that("script words carry their slide, time and slide end", {
   f <- audio_fixture()
   sw <- lc_script_words(f$transcript, f$vtt)

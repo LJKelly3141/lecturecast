@@ -36,7 +36,7 @@ lc_tool <- function(tool, step) {
   path <- lc_find_tool(tool)
   if (!nzchar(path)) {
     lc_abort(step, paste0(tool, " was not found."),
-             fix = paste0("Install ", tool, " and run lecturecast_check()."))
+             fix = paste(lc_install_hint(tool), "Then run lecturecast_check()."))
   }
   path
 }

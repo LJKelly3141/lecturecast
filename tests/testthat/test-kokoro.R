@@ -5,17 +5,52 @@ sine_wav <- function(path, seconds = 1) {
                             paste0("sine=duration=", seconds), path))
 }
 
-test_that("Kokoro is run through uv at pinned versions", {
+test_that("Kokoro is run through uv from its lock file", {
   local_mocked_bindings(lc_find_tool = function(tool) if (tool == "uv") "/x/uv" else "")
   cmd <- lc_kokoro_command()
   expect_equal(cmd[1], "/x/uv")
-  expect_true(all(c("kokoro==0.9.4", "soundfile==0.14.0", "--python", "3.12") %in% cmd))
+  expect_true(all(c("--frozen", "--script") %in% cmd))
   expect_match(cmd[length(cmd)], "lecturecast_kokoro\\.py$")
   expect_true(file.exists(cmd[length(cmd)]))
   expect_equal(lc_kokoro_engine(), "kokoro 0.9.4")
+  withr::with_options(list(lecturecast.kokoro_version = "0.9.9"),
+                      expect_true("kokoro==0.9.9" %in% lc_kokoro_command()))
   local_mocked_bindings(lc_find_tool = function(tool) "")
-  expect_error(lc_kokoro_command(), "uv is not installed")
+  err <- expect_error(lc_kokoro_command(), "uv is not installed")
+  expect_match(conditionMessage(err), "Install uv")
+  expect_match(conditionMessage(err), "provider: edge")
   expect_equal(lc_find_kokoro(), "")
+})
+
+test_that("the lock file fixes every package, at the version R names", {
+  runner <- system.file("python", "lecturecast_kokoro.py", package = "lecturecast")
+  lock <- readLines(paste0(runner, ".lock"))
+  version <- function(pkg) sub('version = "(.*)"', "\\1", lock[which(lock == paste0('name = "', pkg, '"'))[1] + 1])
+  expect_equal(version("kokoro"), lc_kokoro_version)
+  expect_equal(version("soundfile"), lc_kokoro_soundfile)
+  expect_true(numeric_version(sub("[+].*", "", version("torch"))) < "2.16")
+  # misaki would otherwise install this while running.
+  expect_true('name = "en-core-web-sm"' %in% lock)
+})
+
+test_that("a package that will not load stops with what to do, not a voice id hint", {
+  fake <- withr::local_tempfile(fileext = ".sh")
+  writeLines(c("#!/bin/sh", "echo '{\"ready\": false, \"error\": \"ModuleNotFoundError: No module named torch\"}'",
+               "sleep 5"), fake)
+  Sys.chmod(fake, "755")
+  local_mocked_bindings(lc_kokoro_command = function() fake)
+  err <- expect_error(lc_kokoro_start(quiet = TRUE), class = "lecturecast_error")
+  expect_match(conditionMessage(err), "No module named torch")
+  expect_match(conditionMessage(err), "internet")
+  expect_match(conditionMessage(err), "provider: elevenlabs")
+
+  local_mocked_bindings(lc_kokoro_ask = function(req, timeout = 180) {
+    list(ok = FALSE, error = "module 'torch.jit' has no attribute 'script'")
+  })
+  err <- expect_error(lc_voice_kokoro("Hi.", "af_heart", kokoro_cfg(), tempfile(fileext = ".mp3")),
+                      class = "lecturecast_error")
+  expect_no_match(conditionMessage(err), "Check the voice id")
+  expect_match(conditionMessage(err), "provider: edge")
 })
 
 test_that("Kokoro word times become caption timing", {

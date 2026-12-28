@@ -12,6 +12,11 @@ test_that("check reports every item without external tools", {
       "YT_CLIENT_ID, YT_CLIENT_SECRET")
   )
   expect_false(any(out$found))
+  expect_match(out$install[out$item == "kokoro"], "Install uv")
+  expect_match(out$install[out$item == "ffmpeg"], "Install FFmpeg")
+  expect_false(anyNA(out$install))
+  printed <- cli::ansi_strip(paste(capture.output(lecturecast_check(), type = "message"), collapse = "\n"))
+  expect_match(printed, "Install Quarto")
 })
 
 test_that("check finds tools that are present", {
@@ -22,9 +27,10 @@ test_that("check finds tools that are present", {
   withr::local_envvar(ELEVENLABS_API_KEY = "sk_secret_value", YT_CLIENT_ID = "id", YT_CLIENT_SECRET = "secret")
   out <- lecturecast_check(quiet = TRUE)
   expect_true(all(out$found))
+  expect_true(all(is.na(out$install)))
   expect_equal(out$detail[out$item == "edge-tts"], "/fake/bin/edge-tts")
   expect_equal(out$detail[out$item == "manim"], "/fake/bin/manim")
-  expect_match(out$detail[out$item == "kokoro"], "^/fake/bin/uv run .*kokoro==")
+  expect_match(out$detail[out$item == "kokoro"], "^/fake/bin/uv run .*--script .*lecturecast_kokoro[.]py$")
   expect_match(out$detail[out$item == "whisper"], "^/fake/bin/uv run .*mlx-whisper==")
 })
 

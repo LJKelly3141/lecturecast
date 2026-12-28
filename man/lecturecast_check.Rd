@@ -10,8 +10,8 @@ lecturecast_check(quiet = FALSE)
 \item{quiet}{If \code{TRUE}, print nothing.}
 }
 \value{
-Invisibly, a data frame with columns \code{item}, \code{found}, \code{detail} and
-\code{needed_for}.
+Invisibly, a data frame with columns \code{item}, \code{found}, \code{detail},
+\code{needed_for} and \code{install} (how to install a missing item, else \code{NA}).
 }
 \description{
 Reports whether Quarto, Chrome, FFmpeg, ffprobe, the \code{edge-tts} command,
@@ -19,7 +19,8 @@ Kokoro and the Whisper speech recognizer (both run through uv),
 Manim (on PATH or through uv), LaTeX and \code{dvisvgm} (for math text in
 Manim scenes), and the \code{ELEVENLABS_API_KEY}, \code{YT_CLIENT_ID} and
 \code{YT_CLIENT_SECRET} environment variables are available. Values are never printed, only
-whether they are set.
+whether they are set. Each missing item is a warning line with how to
+install it.
 }
 \examples{
 lecturecast_check()

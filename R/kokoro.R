@@ -6,18 +6,30 @@ lc_kokoro_version <- "0.9.4"
 lc_kokoro_python <- "3.12"
 lc_kokoro_soundfile <- "0.14.0"
 
-# The command that starts the runner, through uv at pinned versions.
+# The command that starts the runner, through uv. The runner's lock file fixes
+# the version of every package, not only Kokoro's, so a new release of a package
+# further down cannot break the voice. The option lecturecast.kokoro_version
+# tries another Kokoro version, without the lock.
 lc_kokoro_command <- function() {
   uv <- lc_find_tool("uv")
   if (!nzchar(uv)) {
     lc_abort("voice (kokoro)", "uv is not installed, and Kokoro runs through it.",
-             fix = "Install uv (https://docs.astral.sh/uv/), then run lecturecast_check().")
+             fix = paste0(lc_install_hint("uv"), " Then build again. ", lc_kokoro_other))
   }
-  ver <- getOption("lecturecast.kokoro_version", lc_kokoro_version)
+  runner <- system.file("python", "lecturecast_kokoro.py", package = "lecturecast")
+  ver <- getOption("lecturecast.kokoro_version")
+  if (is.null(ver)) return(c(uv, "run", "-q", "--frozen", "--script", runner))
   c(uv, "run", "-q", "--no-project", "--python", lc_kokoro_python,
     "--with", paste0("kokoro==", ver), "--with", paste0("soundfile==", lc_kokoro_soundfile),
-    "python", system.file("python", "lecturecast_kokoro.py", package = "lecturecast"))
+    "python", runner)
 }
+
+# The other voices, named whenever Kokoro cannot run. The build never switches
+# on its own.
+lc_kokoro_other <- paste("To use another voice instead, set provider: edge (free, needs the internet)",
+                         "or provider: elevenlabs (needs an account), with one of its voice ids, in lecturecast.yml.")
+lc_kokoro_setup <- paste("Kokoro's packages and voice model download on first use, so check the",
+                         "internet connection and free disk space, then build again.", lc_kokoro_other)
 
 lc_find_kokoro <- function() {
   cmd <- tryCatch(lc_kokoro_command(), lecturecast_error = function(e) "")
@@ -44,7 +56,7 @@ lc_kokoro_line <- function(p, timeout, what) {
     if (length(line)) return(jsonlite::fromJSON(line, simplifyVector = FALSE))
     if (!p$is_alive()) {
       lc_kokoro_fail(p, paste0("Kokoro stopped while ", what, "."),
-                     fix = "Run lecturecast_check(), then build again.")
+                     fix = lc_kokoro_setup)
     }
     if (Sys.time() > deadline) {
       p$kill()
@@ -68,7 +80,10 @@ lc_kokoro_start <- function(timeout = 900, quiet = FALSE) {
   )
   attr(p, "stderr_file") <- err
   ready <- lc_kokoro_line(p, timeout, "starting")
-  if (!isTRUE(ready$ready)) lc_kokoro_fail(p, "Kokoro started but did not say it was ready.")
+  if (!isTRUE(ready$ready)) {
+    lc_kokoro_fail(p, paste0("A Python package Kokoro needs is missing or will not load: ",
+                             ready$error %||% "no reason given"), fix = lc_kokoro_setup)
+  }
   p
 }
 
@@ -108,9 +123,14 @@ lc_voice_kokoro <- function(text, voice_id, cfg, out) {
   res <- lc_kokoro_ask(list(text = enc2utf8(text), voice = voice_id,
                             speed = cfg$voice$kokoro_speed %||% 1, out = wav))
   if (!isTRUE(res$ok)) {
-    lc_abort(step, paste0("Kokoro could not voice the text: ", res$error %||% "no reason given"), file = out,
-             fix = paste0("Check the voice id (", voice_id, ") against Kokoro's voice list; ",
-                          "English ids look like af_heart or am_michael."))
+    err <- res$error %||% "no reason given"
+    # The runner starts an error with "voice" when the voice itself failed;
+    # anything else is Kokoro's setup.
+    lc_abort(step, paste0("Kokoro could not voice the text: ", err), file = out,
+             fix = if (startsWith(err, "voice ")) {
+               paste0("Check the voice id (", voice_id, ") against Kokoro's voice list; ",
+                      "English ids look like af_heart or am_michael.")
+             } else lc_kokoro_setup)
   }
   lc_duration(wav, step)
   lc_run(lc_tool("ffmpeg", step), c("-y", "-loglevel", "error", "-i", wav, "-codec:a", "libmp3lame",

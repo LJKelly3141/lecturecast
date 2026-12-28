@@ -1,6 +1,6 @@
 Package: lecturecast
 Title: Narrated Lecture Videos and Podcasts from Quarto Slides
-Version: 0.0.0.9000
+Version: 0.1.0
 Authors@R:
     person("Logan", "Kelly", , "lkelly@kellyecon.net", role = c("aut", "cre", "cph"))
 Description: Turns Quarto reveal.js slide decks into narrated lecture

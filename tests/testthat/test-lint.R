@@ -18,6 +18,94 @@ test_that("each kind of issue is found and named", {
   expect_true(all(nzchar(out$advice)))
 })
 
+test_that("the banned phrase and its variants are found", {
+  slides <- fake_slides(c(
+    "Hold on to that, because it matters later.",
+    "Hold onto this. It\u2019ll matter later.",
+    "Keep that in mind; it will be important later.",
+    "This is going to matter later.",
+    "Later the curve shifts, and that matters."
+  ))
+  out <- lc_lint_slides(slides)
+  out <- out[out$issue == "banned phrase", ]
+  expect_equal(unique(out$slide), 1:4)
+  expect_equal(out$found[1], "Hold on to that it matters later")
+})
+
+test_that("each AI-writing sign is found and named", {
+  slides <- fake_slides(c(
+    "Let us delve into this pivotal idea.",
+    "It's not a guess, it's an estimate.",
+    "The curve serves as a guide.",
+    "In conclusion, prices rise.",
+    "It's important to note that wages are sticky.",
+    "Experts argue that inflation is low.",
+    "I hope this helps with the lecture.",
+    "The town is nestled in the heart of the valley.",
+    "Despite these challenges, the market grew."
+  ))
+  out <- lc_lint_slides(slides)
+  expect_equal(out$issue[order(out$slide)],
+               c("ai vocabulary", "not x but y", "empty significance", "summary",
+                 "disclaimer", "vague attribution", "chatbot talk", "promotional",
+                 "stock ending"))
+  expect_equal(out$found[1], "delve pivotal")
+  expect_true(all(nzchar(out$advice)))
+})
+
+test_that("ordinary teaching words are not read as AI signs", {
+  slides <- fake_slides(c(
+    "Rich countries trade more. The overall price level rises.",
+    "Here is a histogram of the data. Of course, prices rise.",
+    "Each dot is a country, and the line shows the trend.",
+    "Here's the key idea. The dashed line marks a thousand dollars."
+  ))
+  expect_equal(nrow(lc_lint_slides(slides)), 0)
+})
+
+test_that("narration ahead of its fragment is found", {
+  slides <- fake_slides("Supply shifts when costs change.\n\n---\n\nHere is the first point.\n\n---\n\nAnd the second.",
+                        titles = "Supply", n_fragments = 2L)
+  slides$screen <- I(list(data.frame(text = c("Costs", "Expectations"), fragment = TRUE)))
+  slides$fragment_text <- I(list(c("Costs", "Expectations")))
+  out <- lc_lint_slides(slides)
+  expect_equal(out$issue, "ahead of the picture")
+  expect_equal(out$found, "costs")
+  expect_match(out$advice, "step 1")
+})
+
+test_that("slide text read word for word is found, short labels are not", {
+  slides <- fake_slides("A falling price level raises real wealth, so people spend more. That is the wealth effect.")
+  slides$screen <- I(list(data.frame(
+    text = c("A falling price level raises real wealth, so people spend more", "The wealth effect"),
+    fragment = FALSE)))
+  slides$fragment_text <- I(list(character(0)))
+  out <- lc_lint_slides(slides)
+  expect_equal(out$issue, "reading the slide")
+  expect_equal(out$found, "11 words")
+})
+
+test_that("whole-video checks: goal, length and sections", {
+  slides <- fake_slides(rep(paste(rep("word", 400), collapse = " "), 5))
+  slides$section <- c(TRUE, TRUE, TRUE, TRUE, TRUE)
+  out <- lc_lint_video(slides, goal = "", max_minutes = 10, max_sections = 4)
+  expect_equal(out$issue, c("no goal", "long video", "many sections"))
+  expect_true(all(out$slide == 0L))
+  expect_null(lc_lint_video(slides[1, ], goal = NA_character_))
+})
+
+test_that("the goal is read from front matter", {
+  f <- withr::local_tempfile(fileext = ".qmd")
+  writeLines(c("---", "title: T", "goal: \"Say what a p-value is.\"", "---", "", "## A"), f)
+  expect_equal(lc_deck_goal(f), "Say what a p-value is.")
+  writeLines(c("---", "title: T", "---"), f)
+  expect_equal(lc_deck_goal(f), "")
+})
+
+test_that("fragment texts follow reveal's step order", {
+  expect_equal(lc_fragment_texts(list(2, NULL, 1, 1), list("b", "z", "a1", "a2")), c("a1 a2", "b", "z"))
+})
+
 test_that("clean notes and ordinary words pass", {
   slides <- fake_slides(c("When spending falls, output drops with it.",
                           "Real GDP and the price level move together. The classroom example still works."))
@@ -59,7 +147,10 @@ test_that("lint_notes reads a real deck", {
   out <- lint_notes(file.path(dir, "fragments.html"), quiet = TRUE)
   expect_s3_class(out, "data.frame")
   expect_named(out, c("slide", "title", "issue", "found", "sentence", "advice"))
-  expect_equal(lint_notes(file.path(dir, "fragments.qmd"), quiet = TRUE), out)
+  # The .qmd adds the whole-video goal check, which HTML alone cannot see.
+  from_qmd <- lint_notes(file.path(dir, "fragments.qmd"), quiet = TRUE)
+  expect_equal(from_qmd$issue[1], "no goal")
+  expect_equal(from_qmd[from_qmd$slide > 0, ], out[out$slide > 0, ], ignore_attr = TRUE)
 })
 
 test_that("economics and statistics abbreviations come with the words to say", {
@@ -177,7 +268,7 @@ test_that("a content word said twice in one sentence is a repetition", {
     "This one is about the shape of the data: what a single average hides, and the charts that show what it hides.",
     "A histogram sorts the values into bins of equal width, counts each bin, and draws the counts as bars.",
     "Every two weeks, the Census Bureau asks firms whether they used artificial intelligence in the last two weeks.",
-    "Florida’s is narrow: the survey pins Florida down closely.",
+    "Florida\u2019s is narrow: the survey pins Florida down closely.",
     "Wilke explains that a proper comparison works with the difference itself, and the uncertainty of that difference."
   )
   expect_equal(lapply(said, lc_repeated_within), list("hides", "counts", "weeks", "florida", "difference"))

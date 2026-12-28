@@ -17,7 +17,8 @@ Invisibly, a data frame with columns \code{item}, \code{found}, \code{detail},
 Reports whether Quarto, Chrome, FFmpeg, ffprobe, the \code{edge-tts} command,
 Kokoro and the Whisper speech recognizer (both run through uv),
 Manim (on PATH or through uv), LaTeX and \code{dvisvgm} (for math text in
-Manim scenes), and the \code{ELEVENLABS_API_KEY}, \code{YT_CLIENT_ID} and
+Manim scenes), Jupyter in Quarto's Python (optional, for Python charts in
+storyboards), and the \code{ELEVENLABS_API_KEY}, \code{YT_CLIENT_ID} and
 \code{YT_CLIENT_SECRET} environment variables are available. Values are never printed, only
 whether they are set. Each missing item is a warning line with how to
 install it.

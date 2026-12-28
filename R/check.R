@@ -3,7 +3,8 @@
 #' Reports whether Quarto, Chrome, FFmpeg, ffprobe, the `edge-tts` command,
 #' Kokoro and the Whisper speech recognizer (both run through uv),
 #' Manim (on PATH or through uv), LaTeX and `dvisvgm` (for math text in
-#' Manim scenes), and the `ELEVENLABS_API_KEY`, `YT_CLIENT_ID` and
+#' Manim scenes), Jupyter in Quarto's Python (optional, for Python charts in
+#' storyboards), and the `ELEVENLABS_API_KEY`, `YT_CLIENT_ID` and
 #' `YT_CLIENT_SECRET` environment variables are available. Values are never printed, only
 #' whether they are set. Each missing item is a warning line with how to
 #' install it.
@@ -29,6 +30,7 @@ lecturecast_check <- function(quiet = FALSE) {
     lc_row("manim", lc_find_manim(), "Manim scenes"),
     lc_row("latex", lc_find_tool("latex"), "math text in Manim scenes"),
     lc_row("dvisvgm", lc_find_tool("dvisvgm"), "math text in Manim scenes"),
+    lc_row("jupyter", lc_find_jupyter(), "optional: Python charts in storyboards"),
     data.frame(
       item = "ELEVENLABS_API_KEY",
       found = key_set,
@@ -113,4 +115,15 @@ lc_find_chrome <- function() {
 lc_find_edge_tts <- function() {
   cmd <- tryCatch(lc_edge_command(), lecturecast_error = function(e) "")
   paste(cmd, collapse = " ")
+}
+
+# The Python Quarto runs (QUARTO_PYTHON, else python3), if it has the
+# packages Quarto needs to run Python chunks; "" otherwise.
+lc_find_jupyter <- function() {
+  py <- Sys.getenv("QUARTO_PYTHON")
+  if (!nzchar(py)) py <- lc_find_tool("python3")
+  if (!nzchar(py) || !file.exists(py)) return("")
+  res <- tryCatch(processx::run(py, c("-c", "import nbformat, nbclient, ipykernel"), error_on_status = FALSE, timeout = 30),
+                  error = function(e) NULL)
+  if (!is.null(res) && identical(res$status, 0L)) py else ""
 }

@@ -1,14 +1,15 @@
 test_that("check reports every item without external tools", {
   local_mocked_bindings(
     lc_find_tool = function(tool) "",
-    lc_find_chrome = function() ""
+    lc_find_chrome = function() "",
+    lc_find_jupyter = function() ""
   )
   withr::local_envvar(ELEVENLABS_API_KEY = "", YT_CLIENT_ID = "", YT_CLIENT_SECRET = "")
   out <- lecturecast_check(quiet = TRUE)
   expect_s3_class(out, "data.frame")
   expect_equal(
     out$item,
-    c("quarto", "chrome", "ffmpeg", "ffprobe", "edge-tts", "kokoro", "whisper", "manim", "latex", "dvisvgm", "ELEVENLABS_API_KEY",
+    c("quarto", "chrome", "ffmpeg", "ffprobe", "edge-tts", "kokoro", "whisper", "manim", "latex", "dvisvgm", "jupyter", "ELEVENLABS_API_KEY",
       "YT_CLIENT_ID, YT_CLIENT_SECRET")
   )
   expect_false(any(out$found))
@@ -22,7 +23,8 @@ test_that("check reports every item without external tools", {
 test_that("check finds tools that are present", {
   local_mocked_bindings(
     lc_find_tool = function(tool) paste0("/fake/bin/", tool),
-    lc_find_chrome = function() "/fake/chrome"
+    lc_find_chrome = function() "/fake/chrome",
+    lc_find_jupyter = function() "/fake/bin/python3"
   )
   withr::local_envvar(ELEVENLABS_API_KEY = "sk_secret_value", YT_CLIENT_ID = "id", YT_CLIENT_SECRET = "secret")
   out <- lecturecast_check(quiet = TRUE)
@@ -52,4 +54,9 @@ test_that("edge-tts falls back to uvx", {
 test_that("an option overrides the PATH lookup", {
   withr::local_options(lecturecast.ffmpeg = "/no/such/ffmpeg")
   expect_equal(lc_find_tool("ffmpeg"), "")
+})
+
+test_that("jupyter is found only when Quarto's Python has its packages", {
+  withr::local_envvar(QUARTO_PYTHON = "/no/such/python")
+  expect_equal(lc_find_jupyter(), "")
 })

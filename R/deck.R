@@ -101,6 +101,14 @@ lc_read_slides <- function(b, deck) {
         notes_html: Reveal.getSlideNotes(s) || '',
         fragments: Array.from(s.querySelectorAll('.fragment'))
           .map(f => f.hasAttribute('data-fragment-index') ? Number(f.getAttribute('data-fragment-index')) : null),
+        // What the slide shows: leaf text blocks outside the notes, and each
+        // fragment's own text, in the same order as fragments above.
+        screen: Array.from(s.querySelectorAll('li, p, td, th'))
+          .filter(e => !e.closest('aside.notes, .footer') && !e.querySelector('li, p'))
+          .map(e => ({text: e.textContent.replace(/\\s+/g, ' ').trim(), fragment: e.closest('.fragment') !== null}))
+          .filter(e => e.text.length > 0),
+        fragment_text: Array.from(s.querySelectorAll('.fragment'))
+          .map(f => f.textContent.replace(/\\s+/g, ' ').trim()),
         silent: s.getAttribute('data-silent'),
         buttons: Array.from(s.querySelectorAll('.js-plotly-plot')).flatMap((gd, pi) =>
           ((gd.layout && gd.layout.updatemenus) || []).flatMap((m, mi) =>
@@ -132,6 +140,8 @@ lc_read_slides <- function(b, deck) {
     silent = vapply(x, function(s) if (is.null(s$silent)) NA_real_ else suppressWarnings(as.numeric(s$silent)), numeric(1)),
     buttons = I(lapply(x, function(s) lc_buttons_df(s$buttons))),
     manim = I(lapply(x, function(s) s$manim %||% list())),
+    screen = I(lapply(x, function(s) lc_screen_df(s$screen))),
+    fragment_text = I(lapply(x, function(s) lc_fragment_texts(s$fragments, s$fragment_text))),
     stringsAsFactors = FALSE
   )
 }
@@ -146,6 +156,24 @@ lc_buttons_df <- function(b) {
              button = vapply(b, function(x) as.integer(x$button), 0L),
              label = vapply(b, function(x) x$label, ""),
              method = vapply(b, function(x) x$method, ""), stringsAsFactors = FALSE)
+}
+
+lc_screen_df <- function(x) {
+  if (length(x) == 0) return(data.frame(text = character(0), fragment = logical(0), stringsAsFactors = FALSE))
+  data.frame(text = vapply(x, function(e) e$text, ""),
+             fragment = vapply(x, function(e) isTRUE(e$fragment), logical(1)), stringsAsFactors = FALSE)
+}
+
+# On-screen text revealed at each fragment step, in step order (the same
+# ordering as lc_fragment_steps: indexed fragments first, by index, then
+# unindexed ones in page order).
+lc_fragment_texts <- function(idx, text) {
+  if (length(idx) == 0) return(character(0))
+  text <- vapply(text, function(t) if (is.null(t)) "" else t, "")
+  given <- !vapply(idx, is.null, logical(1))
+  keys <- sort(unique(unlist(idx[given])))
+  out <- vapply(keys, function(k) paste(text[given][unlist(idx[given]) == k], collapse = " "), "")
+  c(unname(out), text[!given])
 }
 
 # Number of fragment steps on a slide. Fragments sharing an index reveal

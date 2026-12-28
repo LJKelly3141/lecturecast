@@ -4,7 +4,15 @@
 \alias{lint_notes}
 \title{Find speaker notes that will read badly aloud}
 \usage{
-lint_notes(deck, max_words = 30, max_still = 30, repeat_gap = 5, quiet = FALSE)
+lint_notes(
+  deck,
+  max_words = 30,
+  max_still = 30,
+  repeat_gap = 5,
+  max_minutes = 10,
+  max_sections = 4,
+  quiet = FALSE
+)
 }
 \arguments{
 \item{deck}{Path to the deck's \code{.qmd}, or to its rendered reveal.js \code{.html}.
@@ -24,6 +32,12 @@ slide's title are left out. A content word of five letters or more said
 twice in one sentence is reported too, apart from number words
 ("twenty", "point") and quoted text. \code{0} turns both checks off.}
 
+\item{max_minutes, max_sections}{Whole-video checks, for one learning goal
+per video: a note when the narration runs longer than about this many
+minutes, or the deck has more than this many sections (level-one
+headings). When \code{deck} is a \code{.qmd}, a missing \verb{goal:} line in its front
+matter is noted too, and a present one is printed at the top.}
+
 \item{quiet}{If \code{TRUE}, print nothing.}
 }
 \value{
@@ -35,12 +49,20 @@ Reads the rendered deck's speaker notes and reports what a listener will
 stumble on: symbols and subscripts, abbreviations such as "e.g.", web
 addresses, economics and statistics abbreviations such as "SRAS" (with
 the words to say instead), phrases written for the live room ("the room
-can see", "click"), long sentences, a content word repeated across a
+can see", "click"), banned phrases ("hold on to that, because it matters
+later" and its variants), phrasing that marks a script as machine-written
+(overused words such as "delve" and "pivotal", "not only ... but",
+"serves as", "in conclusion", "it's important to note", "experts argue",
+leftover chatbot replies, promotional words, and the "despite these
+challenges" ending), long sentences, a content word repeated across a
 sentence break ("...this course. In this course...") or within one
 sentence ("counts each bin, and draws the counts"), and the pacing of the picture: slides
 with no narration (dead air), chart buttons the notes never play,
 stretches of narration over a slide that does not change, and narration
-that walks through an animation's steps after it has finished playing. Nothing is changed; edit the notes in the
+that walks through an animation's steps after it has finished playing.
+It also checks that words and picture arrive together: narration that
+names what a fragment shows before the fragment appears, and slide text
+of eight words or more that the voice reads word for word. Nothing is changed; edit the notes in the
 deck's source and render it again. See
 \code{vignette("narration", package = "lecturecast")} for the reasoning.
 }

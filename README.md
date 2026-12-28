@@ -27,6 +27,7 @@ lecturecast also needs these tools:
 - Google Chrome, for capturing slides.
 - [FFmpeg](https://ffmpeg.org), including `ffprobe`.
 - For Kokoro or Edge voices, and for `check_audio()`, [uv](https://docs.astral.sh/uv/). lecturecast runs all three through uv at pinned versions, so nothing else needs installing. For Kokoro, a lock file fixes the version of every package it uses. The first Kokoro build downloads the voice model; later builds reuse it. `check_audio()` uses the Whisper speech recognizer, which runs only on Apple Silicon Macs; its first run downloads the recognizer and its model.
+- For Python charts in a storyboard (optional), Jupyter in the Python that Quarto uses, with the packages the charts need: `python3 -m pip install jupyter matplotlib`. A storyboard that mixes Python and R chunks runs Python through the R package reticulate, whose Python needs the same packages. R charts and Manim scenes do not need Jupyter.
 - For ElevenLabs, an API key in the `ELEVENLABS_API_KEY` environment variable. The key is never read from a settings file.
 
 Check what is found:
@@ -95,7 +96,7 @@ The dry run prints exactly what would be sent; run it again without `dry_run` to
 
 ## With an AI assistant
 
-lecturecast is designed to be used with an AI assistant. It ships two skills. `lecture-video` reviews a deck's notes with `lint_notes()`, drafts each rewrite for the instructor to approve, applies only the approved changes, previews the changed slides and builds the video. `youtube-upload` shows the instructor a dry run and uploads only after they approve the title, privacy and playlist. The package itself never calls an AI.
+lecturecast is designed to be used with an AI assistant. It ships three skills. `lecture-storyboard` plans a lecture as an outline of narrated beats and renders it with `storyboard()` as an HTML board for the instructor to approve. Each panel shows the real chart, Manim scene or slide mock, the steps the viewer sees and the full draft narration, with its time and the script review's marks. `lecture-video` reviews a deck's notes with `lint_notes()`, drafts each rewrite for the instructor to approve, applies only the approved changes, previews the changed slides and builds the video. `youtube-upload` shows the instructor a dry run and uploads only after they approve the title, privacy and playlist. The package itself never calls an AI.
 
 In a coursepack course, `coursepack::install_skills()` copies these skills into the course when lecturecast is installed, and coursepack's course-slides skill hands off to it when a deck should become a video.
 

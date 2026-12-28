@@ -1,0 +1,81 @@
+---
+title: "Lecture title"
+goal: "The one thing the viewer should leave with, in one sentence."
+minutes: [5, 10]
+terms:
+  standard deviation: "Distance from the mean"
+---
+
+<!--
+A storyboard is the lecture's outline. "#" starts a section; "##" starts a
+beat, one narrated move in the argument. Each beat is one panel on the board,
+however many slides it later fills ({slides=2}).
+
+In a panel:
+  - code chunks, images, a ::: mock of the slide text, a ::: sketch of a scene
+    not yet written, or ::: {.manim file="scenes/x.py" scene="Name"} :::
+  - ::: steps   what the viewer sees, in order ([F] fragment, [P] chart button)
+  - ::: move    what animates, and on which words
+  - ::: say     the full narration, written for the ear
+
+Mark open questions [ASK ...] and unchecked numbers [VERIFY ...].
+Render with lecturecast::storyboard("storyboard.qmd").
+-->
+
+# Hook
+
+## A question from a real case {.hook option="A"}
+
+::: sketch
+A courtroom, close on the witness stand. The question appears on screen.
+:::
+
+::: say
+Draft narration for hook A, as it will be spoken.
+:::
+
+## A puzzle in the data {.hook option="B"}
+
+::: mock
+### Which of these two classes did better?
+
+- Class A: average 78
+- Class B: average 78
+:::
+
+::: say
+Draft narration for hook B. [VERIFY the two averages]
+:::
+
+# The idea
+
+## Distance from the mean {slides=2}
+
+```{r}
+x <- c(4, 7, 8, 9, 12)
+stopifnot(length(x) == 5)
+plot(x, rep(0, 5), pch = 19, yaxt = "n", ylab = "", xlab = "Score", bty = "n")
+abline(v = mean(x), lty = 2)
+```
+
+::: steps
+- [F] The five scores
+- [F] The mean as a dashed line
+- [F] Each distance from the mean
+:::
+
+::: move
+The dashed line drops in on "the mean". The distances draw one by one as each is named.
+:::
+
+::: say
+Draft narration, every sentence as it will be spoken.
+
+---
+
+The next step's narration starts after a line with three dashes.
+:::
+
+::: open
+- [ASK] Which example should open the video?
+:::
